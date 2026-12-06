@@ -69,10 +69,17 @@ def test_rejects_non_integer_minimum_comparables(selection):
         estimate_nse_comparable_yield(selection, minimum_comparables=2.5)
 
 
-def test_rejects_selection_without_comparables(selection):
+def test_returns_no_evidence_when_selection_has_no_comparables(selection):
     from dataclasses import replace
 
     empty_selection = replace(selection, selected=())
 
-    with pytest.raises(ValueError, match="At least one eligible comparable"):
-        estimate_nse_comparable_yield(empty_selection)
+    result = estimate_nse_comparable_yield(empty_selection)
+
+    assert result.status == "NO_EVIDENCE"
+    assert result.comparable_count == 0
+    assert result.effective_sample_size == 0.0
+    assert result.comparable_yield_pct is None
+    assert result.comparable_yield_min_pct is None
+    assert result.comparable_yield_max_pct is None
+    assert result.difference_from_target_bps is None

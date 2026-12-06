@@ -14,10 +14,10 @@ class NSEYieldEstimate:
 
     target_isin: str
     observed_target_yield_pct: float
-    comparable_yield_pct: float
-    comparable_yield_min_pct: float
-    comparable_yield_max_pct: float
-    difference_from_target_bps: float
+    comparable_yield_pct: float | None
+    comparable_yield_min_pct: float | None
+    comparable_yield_max_pct: float | None
+    difference_from_target_bps: float | None
     comparable_count: int
     effective_sample_size: float
     status: str
@@ -33,6 +33,9 @@ def estimate_nse_comparable_yield(
     Similarity scores are used as weights. NSE trade counts are not treated
     as independent observations. The output range is the observed comparable
     yield range, not a confidence or prediction interval.
+
+    If no eligible comparables exist, the function abstains and returns
+    NO_EVIDENCE rather than inventing a yield estimate.
     """
     if (
         isinstance(minimum_comparables, bool)
@@ -46,7 +49,18 @@ def estimate_nse_comparable_yield(
         raise ValueError("Target weighted-average yield is required")
 
     if not selection.selected:
-        raise ValueError("At least one eligible comparable is required")
+        return NSEYieldEstimate(
+            target_isin=selection.target.isin,
+            observed_target_yield_pct=float(target_yield),
+            comparable_yield_pct=None,
+            comparable_yield_min_pct=None,
+            comparable_yield_max_pct=None,
+            difference_from_target_bps=None,
+            comparable_count=0,
+            effective_sample_size=0.0,
+            status="NO_EVIDENCE",
+            snapshot_sha256=selection.snapshot_sha256,
+        )
 
     weights = [item.similarity_score for item in selection.selected]
     yields = [
