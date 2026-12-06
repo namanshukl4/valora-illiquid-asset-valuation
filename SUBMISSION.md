@@ -46,4 +46,14 @@ Explicit issuer mapping prevents false cross-issuer pooling while limiting recal
 
 ## 8. AI Assistance Audit Log
 
-Google Antigravity (Gemini), VS Code, Python, pytest, and Docker supported engineering hardening, conformal calibration, leakage validation, testing, and documentation; earlier pre-commit-`7766fcd` LLM engine names are unrecorded in Git history and require candidate confirmation. Two real flaws were diagnosed and fixed: (1) packaging resolved `DEFAULT_DATA_PATH` via `parents[2]`, failing outside the repo root until bundled with `importlib.resources` fallback; (2) initial weighting lacked self-exclusion, tie-breakers, and out-of-sample calibration (`41.18%` bootstrap coverage), plus leakage checks omitted pairwise test/shift issuer checks and comparable-issuer checks. Tests, CLI, and Docker verified all fixes.
+AI tools used: OpenAI ChatGPT (GPT-6) and Google Antigravity (Gemini; exact model version not retained). ChatGPT assisted with architectural reasoning, code review, debugging, statistical methodology, test design, and submission documentation. Antigravity assisted with implementation hardening, calibration, leakage validation, and test development.
+
+Engineering tools: Visual Studio Code, Python 3.11, pytest, and Docker were used for development, execution, and verification.
+
+Diagnosed AI-assisted implementation flaws and corrections:
+
+Packaging and data-path assumption: An initial implementation resolved DEFAULT_DATA_PATH relative to the repository using Path.parents[2]. This failed when the package was executed outside the repository root. The issue was diagnosed through execution testing and corrected using an importlib.resources fallback for bundled data.
+
+Statistical and validation gaps: Initial weighting and calibration logic lacked adequate self-observation exclusion, deterministic tie-breaking, and complete out-of-sample leakage checks. The initial bootstrap evaluation also showed only 41.18% empirical coverage against a 90% nominal target. The implementation was hardened with self-exclusion, deterministic ordering, pairwise issuer-disjointness checks, permitted-comparable issuer validation, and split conformal calibration with finite-sample rank handling. These changes were tested using invariant, calibration, and adversarial test suites.
+
+All reported performance and calibration figures are empirical results from the documented synthetic or snapshot datasets, not guarantees of real-market performance.
