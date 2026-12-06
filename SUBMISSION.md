@@ -1,74 +1,57 @@
-# Problem 2 — Illiquid Asset Valuation & Uncertainty Calibration
+﻿# Problem 2 - Illiquid Asset Valuation & Uncertainty Calibration
 
 **Candidate Name:** Naman Shukla
-**Institution & Roll Identifier:** VIT-AP University — 23BCE8831
+**Institution & Roll Identifier:** VIT-AP University - 23BCE8831
 **GitHub Repository Link:** https://github.com/namanshukl4/valora-illiquid-asset-valuation
-**Target Commit Hash:** Refer to the final `main` branch HEAD supplied with this submission.
+**Target Commit Hash:** Refer to the final main branch HEAD supplied with this submission.
 
 ## 1. Problem Definition
 
-Illiquid fixed-income assets have sparse, stale and heterogeneous transaction evidence. Valuing them from a few unadjusted observations can produce misleading estimates and unjustified confidence.
-
-VALORA estimates an indicative fair value for a fixed-rate bullet bond using comparable transactions. It quantifies resampling uncertainty, evaluates evidence quality and abstains when usable evidence is absent. The current scope is annual coupon payments and bullet repayment.
+Illiquid fixed-income assets have sparse, heterogeneous market evidence. Using a small number of unadjusted observations can produce misleading estimates and unjustified confidence. VALORA addresses this through explicit comparable selection, similarity weighting, evidence diagnostics and uncertainty-aware valuation methods. Its core pricing engine supports fixed-rate bullet bonds with annual coupon cash flows.
 
 ## 2. Solution Approach
 
-The user supplies a target bond, benchmark yield and transaction observations.
+VALORA contains two connected workflows:
 
-1. Pydantic validates inputs and enforces unique transaction identifiers.
-2. Stale observations are filtered.
-3. Remaining observations are weighted by similarity, recency, quality and liquidity.
-4. Normalized weights produce an estimated yield and benchmark-relative spread.
-5. Seeded weighted bootstrap resampling estimates empirical yield dispersion; yield quantiles are translated into a price interval.
-6. Diagnostics assess evidence count, effective sample size, concentration, freshness and potential outliers.
-7. The engine returns a valuation, a low-evidence valuation, or explicit abstention.
+1. A modular valuation engine that validates bond and transaction inputs, filters stale observations, weights comparables by similarity, recency, quality and liquidity, and estimates yield and price uncertainty using seeded weighted bootstrap resampling.
+2. An NSE-backed evidence report that parses an actual corporate-bond market snapshot, selects eligible same-issuer securities using an explicit issuer mapping and maturity/coupon limits, and calculates a similarity-weighted comparable yield.
 
-The approach favors transparent calculations over an uncalibrated black-box model. Potential outliers are flagged, not silently removed.
+The NSE workflow deliberately does not infer a fair value or confidence interval from aggregate security-level rows. It reports evidence strength and abstains from unsupported conclusions.
 
 ## 3. User Interface Design
 
-The deliverable provides a command-line interface, not a graphical interface or hosted API. Run `python -m valora.main` from the repository root to execute the synthetic demonstration and inspect the valuation, interval, spread, diagnostics and explanation.
+The deliverable provides a command-line interface and structured JSON evidence report, not a graphical interface or hosted API. Run `valora-demo` or `python -m valora.main` from the repository root. The default command loads the included NSE CSV snapshot and prints the comparable evidence report.
 
 ## 4. System Architecture & Technical Approach
 
-Separate modules handle domain validation, comparable weighting, pricing, uncertainty and reliability.
+Separate modules handle data ingestion, domain validation, comparable selection and weighting, cash-flow pricing, uncertainty and reliability diagnostics.
 
-Raw evidence weight:
+For the core engine, raw comparable weight is:
 
-`w_i_raw = similarity_i × recency_i × quality_i × liquidity_i`
+`w_i_raw = similarity_i * recency_i * quality_i * liquidity_i`
 
-Weights are normalized to sum to one. Estimated yield is `sum(w_i × y_i)`; spread is estimated yield minus benchmark yield. Effective sample size uses the Kish expression `1 / sum(w_i²)`.
-
-Annual coupon and principal cash flows are discounted at the estimated annual effective yield:
+Weights are normalized to sum to one. Estimated yield is `sum(w_i * y_i)`. Effective sample size uses the Kish expression `1 / sum(w_i^2)`. Annual coupon and principal cash flows are discounted at the annual effective yield:
 
 `P = sum(CF_t / (1 + y)^t)`
 
-A seeded NumPy weighted bootstrap estimates the empirical yield interval. Its inverse price-yield relationship determines the price interval. Pydantic supplies immutable validated models; NumPy performs numerical calculations and sampling. No trained ML model is used because the available synthetic demonstration data cannot justify learned market calibration.
+The core engine uses NumPy weighted bootstrap resampling. The NSE workflow uses explicit same-issuer eligibility, Gaussian maturity/coupon similarity and normalized similarity weights. Reported trade counts remain metadata, not independent samples. Pydantic validates domain models and configuration. No trained ML model is used.
 
 ## 5. Invariants, Concurrency & Edge Conditions
 
-The implementation validates finite, bounded inputs; rejects duplicate transaction IDs; normalizes weights; checks effective sample size and interval consistency; and rejects invalid discounting yields. Stale observations are excluded, outliers are flagged, and zero usable positive-weight evidence causes abstention without a fair value.
-
-The interface is synchronous and processes one request per execution. Concurrent service capacity has not been implemented or benchmarked.
+The implementation validates finite inputs, identifiers, duplicate observations, dates, yields and weights. It checks effective sample size, concentration, freshness and outliers. Invalid discounting yields are rejected. The core engine explicitly represents abstention without a valuation. The NSE workflow reports LOW_EVIDENCE when fewer than three eligible comparables are available and does not manufacture an interval. The CLI is synchronous; concurrent serving has not been implemented or benchmarked.
 
 ## 6. Empirical Benchmarks & Performance Metrics
 
-Local benchmark environment: Python 3.11.9, NumPy 2.2.3, Windows 10 build 26300, five synthetic comparables, 2,000 bootstrap draws, 50 warm-ups and 500 measured valuations.
+The included NSE snapshot was retrieved on 2026-12-06 and contains 106 ISIN-level aggregate security observations. Its SHA-256 is `9bc9a4659431cb6da8b5838e0e9285825627e8fe3a8743161c920def09e29e25`.
 
-| Metric | Result |
-|---|---:|
-| Mean latency | 1.322 ms |
-| Median latency | 1.190 ms |
-| P95 latency | 2.124 ms |
-| P99 latency | 2.858 ms |
-| Throughput | 756.30 valuations/second |
+For target ISIN `INE556F08LA4`, observed YTM is 8.4100%. Two eligible same-issuer comparables produce a similarity-weighted YTM of 8.3999%, a difference of -1.01 basis points. Effective sample size is 1.9984 and status is LOW_EVIDENCE. No confidence interval is reported: the source rows are aggregate security-level observations, not independent transaction-level records.
 
-These are single-process local microbenchmark results, excluding startup and imports. They do not establish production capacity, real-market accuracy or interval coverage. No real-market calibration or holdout accuracy is claimed.
+Separate core-engine microbenchmark: Python 3.11.9, NumPy 2.2.3, Windows 10 build 26300, five synthetic comparables, 2,000 bootstrap draws, 50 warm-ups and 500 measured valuations. Mean latency 1.322 ms, median 1.190 ms, P95 2.124 ms, P99 2.858 ms and throughput 756.30 valuations/second. This is a local single-process synthetic benchmark, not real-market accuracy, coverage or production capacity.
 
 ## 7. Trade-Off Analysis & Scalability Limits
 
-Transparent weighting is inspectable but its rules and thresholds need validation against real transactions. For N comparables and B bootstrap draws, bootstrap computation and sampled-array storage scale approximately as O(BN); cash-flow discounting scales with maturity. At ten times the observation count, batching bootstrap draws, profiling and memory-aware sampling may be needed. Persistent market-data ingestion and multi-user serving are outside scope.
+Explicit issuer mapping prioritizes defensible comparables over broad but potentially incorrect matches. The current NSE snapshot lacks several fields required for complete bond cash-flow and credit adjustments. Similarity thresholds require validation on richer historical data. For N comparables and B bootstrap draws, bootstrap computation scales approximately as O(BN). At ten times the observation count, batching draws, profiling and memory-aware sampling may be needed. Persistent ingestion and multi-user serving are outside scope.
 
 ## 8. AI Assistance Audit Log
 
-AI assistance supported planning, code drafting, debugging and documentation. An initial design proposal represented abstention as an ordinary valuation result, even though that result required a fair value and interval. This conflated valuation with a decision not to value. The implementation instead uses a separate `ValuationOutcome`: abstained outcomes carry no valuation, while non-abstained outcomes must carry a matching valuation. A model validator enforces this invariant.
+AI assistance supported planning, code drafting, debugging and documentation. One packaging flaw occurred when the installed package location caused the CLI to resolve the data path outside the Docker application directory. The issue was diagnosed by comparing the container output and filesystem layout. The Dockerfile was corrected to set the project source path explicitly, and the rebuilt container successfully executed the NSE-backed report. The implementation and tests were then used to verify the correction.

@@ -1,7 +1,7 @@
-# VALORA
+﻿# VALORA
 ## Probabilistic Valuation & Uncertainty Intelligence Engine
 
-**Problem 2 — Illiquid Asset Valuation & Uncertainty Calibration**
+**Problem 2 â€” Illiquid Asset Valuation & Uncertainty Calibration**
 
 VALORA is an explainable valuation engine for illiquid fixed-income assets. It estimates the fair value of a fixed-rate bullet bond using weighted comparable transaction observations, benchmark-relative yield estimation, bootstrap uncertainty analysis, and evidence-quality diagnostics.
 
@@ -40,13 +40,13 @@ flowchart TD
     end
 
     subgraph EVIDENCE["02 | MARKET EVIDENCE"]
-        D["Comparable Matching<br/>Sector · Rating · Maturity<br/>Coupon · Face value"]
-        E["Evidence Weighting<br/>Similarity × Recency<br/>Quality × Liquidity"]
+        D["Comparable Matching<br/>Sector Â· Rating Â· Maturity<br/>Coupon Â· Face value"]
+        E["Evidence Weighting<br/>Similarity Ã— Recency<br/>Quality Ã— Liquidity"]
         F["Normalized Weights<br/>Effective Sample Size"]
     end
 
     subgraph QUALITY["03 | RELIABILITY GATE"]
-        G["Evidence Diagnostics<br/>Freshness · Concentration<br/>Outlier detection"]
+        G["Evidence Diagnostics<br/>Freshness Â· Concentration<br/>Outlier detection"]
         H{"Sufficient<br/>usable evidence?"}
     end
 
@@ -57,7 +57,7 @@ flowchart TD
         L["Discounted Fair Value<br/>Price uncertainty interval"]
     end
 
-    M(["VALUATION REPORT<br/>Fair value · Yield · Spread<br/>Interval · Explanation"])
+    M(["VALUATION REPORT<br/>Fair value Â· Yield Â· Spread<br/>Interval Â· Explanation"])
     N(["ABSTAINED<br/>No fabricated fair value<br/>Evidence failure reasons"])
 
     A --> B --> C --> D --> E --> F --> G --> H
@@ -105,7 +105,7 @@ flowchart TD
 
 Each observation receives a raw weight:
 
-`raw_weight = similarity × recency × quality × liquidity`
+`raw_weight = similarity Ã— recency Ã— quality Ã— liquidity`
 
 Similarity combines:
 
@@ -118,11 +118,11 @@ Similarity combines:
 
 Continuous feature differences use Gaussian similarity:
 
-`similarity_component = exp(-0.5 × (difference / scale)^2)`
+`similarity_component = exp(-0.5 Ã— (difference / scale)^2)`
 
 Recency uses exponential half-life decay:
 
-`recency = exp(-ln(2) × age_days / half_life_days)`
+`recency = exp(-ln(2) Ã— age_days / half_life_days)`
 
 The default recency half-life is 90 days.
 
@@ -136,7 +136,7 @@ This helps distinguish the number of observations from the amount of effectively
 
 The estimated yield is the normalized weighted average of comparable transaction yields:
 
-`estimated_yield = sum(weight_i × yield_i)`
+`estimated_yield = sum(weight_i Ã— yield_i)`
 
 The benchmark-relative spread is:
 
@@ -215,25 +215,21 @@ From the repository root:
 python -m valora.main
 ```
 
-Alternatively:
+Alternatively, run `valora-demo` after installing the project.
 
-```powershell
-valora-demo
-```
+The default command loads the included NSE corporate-bond snapshot and produces an evidence report.
 
-The demonstration generates five synthetic comparable observations and prints:
+For target ISIN `INE556F08LA4`, the report identifies:
+- Observed target YTM: 8.4100%.
+- Two eligible same-issuer comparables.
+- Similarity-weighted comparable YTM: 8.3999%.
+- Difference: -1.01 basis points.
+- Effective sample size: 1.9984.
+- Evidence status: LOW_EVIDENCE.
 
-- Valuation status.
-- Fair value.
-- Indicative price interval.
-- Estimated yield and benchmark spread.
-- Comparable count and effective sample size.
-- Reliability heuristic.
-- Explanation and structured JSON output.
+The report includes the snapshot retrieval date, SHA-256 fingerprint, comparable details, rejection reasons and data limitations. It does not report a confidence interval because the source contains aggregate security-level observations, not independent transaction-level records.
 
-The demonstration is deterministic under the default configuration.
-
-> The included observations are synthetic illustrations, not real market transactions.
+The modular core valuation engine and its synthetic benchmark are separate from this NSE-backed CLI workflow. Synthetic observations are illustrative, not real market transactions.
 
 ---
 
