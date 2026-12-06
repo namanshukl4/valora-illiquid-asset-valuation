@@ -3,7 +3,7 @@
 - **Candidate Name:** Naman Shukla
 - **Institution & Roll Identifier:** VIT-AP University | 23BCE8831
 - **GitHub Repository Link:** https://github.com/namanshukl4/valora-illiquid-asset-valuation
-- **Target Commit Hash:** `[PENDING_FINAL_PUSH_SHA]` — *Finalization instruction: do not guess or embed a self-referential hash; after pushing the final commit to `main`, replace this placeholder with the exact 40-character pushed commit SHA (or supply it in the challenge portal).*
+- **Commit Hash:** `7c20cfed2d4d657af5de511fa401b6cdd69e233c` 
 
 ## 1. Problem Definition
 
