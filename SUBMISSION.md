@@ -20,7 +20,7 @@ Use case: For illiquid bond `INE556F08LA4`, VALORA surfaces `LOW_EVIDENCE` (2 co
 
 ## 3. User Interface Design
 
-VALORA provides a synchronous CLI (`python -m valora.main` / `valora-demo`) with `--json` output and `--target-isin`, `--data`, `--issuer-map`, `--minimum-comparables`, `--max-maturity-gap-days`, `--max-coupon-gap-pct`, `--calibration`, and `--evaluate-all` flags. One command (`docker compose up --build --abort-on-container-exit`) builds and runs the full evaluation offline without credentials (`78.04 s` cold, `7.50 s` cached; exit code `0` on success, `2` on invalid input).
+VALORA provides a synchronous CLI (`python -m valora.main` / `valora-demo`) with `--json` output and `--target-isin`, `--data`, `--issuer-map`, `--minimum-comparables`, `--max-maturity-gap-days`, `--max-coupon-gap-pct`, `--calibration`, and `--evaluate-all` flags. One command (`docker compose up --build --abort-on-container-exit --exit-code-from valora`) builds and runs the full evaluation offline without credentials (`78.04 s` cold, `7.50 s` cached; exit code `0` on success, `2` on invalid input)..
 
 ## 4. System Architecture & Technical Approach
 
