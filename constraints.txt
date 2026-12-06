@@ -1,0 +1,12 @@
+# Pinned runtime, build, and test dependencies for reproducible builds.
+annotated-types==0.8.0
+iniconfig==2.3.1
+numpy==2.2.3
+packaging==26.4
+pluggy==1.7.0
+pydantic==2.10.6
+pydantic_core==2.27.2
+pytest==8.3.4
+setuptools==75.8.0
+typing_extensions==4.16.0
+wheel==0.45.1

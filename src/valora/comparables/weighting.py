@@ -1,5 +1,5 @@
-﻿from dataclasses import dataclass
-from math import exp, log
+from dataclasses import dataclass
+from math import exp, isfinite, log
 
 from valora.core.models import Bond, TradeObservation
 
@@ -17,14 +17,15 @@ class WeightingConfig:
     same_issuer_factor: float = 1.05
 
     def __post_init__(self):
-        if self.maturity_scale_years <= 0:
-            raise ValueError("maturity_scale_years must be positive")
-        if self.coupon_scale <= 0:
-            raise ValueError("coupon_scale must be positive")
-        if self.log_face_value_scale <= 0:
-            raise ValueError("log_face_value_scale must be positive")
-        if self.recency_half_life_days <= 0:
-            raise ValueError("recency_half_life_days must be positive")
+        for name in (
+            "maturity_scale_years",
+            "coupon_scale",
+            "log_face_value_scale",
+            "recency_half_life_days",
+        ):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be finite and positive")
 
         for name in (
             "rating_mismatch_factor",
@@ -32,8 +33,8 @@ class WeightingConfig:
             "same_issuer_factor",
         ):
             value = getattr(self, name)
-            if not 0 <= value <= 1.5:
-                raise ValueError(f"{name} must be between 0 and 1.5")
+            if isinstance(value, bool) or not isfinite(value) or not 0 <= value <= 1.5:
+                raise ValueError(f"{name} must be finite and between 0 and 1.5")
 
 
 @dataclass(frozen=True)
@@ -132,9 +133,13 @@ def weight_comparables(
         )
 
     config = config or WeightingConfig()
+    target_security_key = target.security_id.strip().casefold()
     scored = []
 
     for observation in observations:
+        if observation.security_id.strip().casefold() == target_security_key:
+            continue
+
         similarity = _similarity(target, observation, config)
 
         recency = exp(
@@ -158,6 +163,13 @@ def weight_comparables(
             }
         )
 
+    if not scored:
+        return WeightingResult(
+            comparables=(),
+            effective_sample_size=0.0,
+            total_observations=len(observations),
+        )
+
     total_raw_weight = sum(item["raw_weight"] for item in scored)
 
     if total_raw_weight > 0:
@@ -178,8 +190,7 @@ def weight_comparables(
     ]
 
     results.sort(
-        key=lambda item: item.normalized_weight,
-        reverse=True,
+        key=lambda item: (-item.normalized_weight, item.transaction_id, item.security_id),
     )
 
     return WeightingResult(

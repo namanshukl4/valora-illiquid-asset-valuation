@@ -1,4 +1,4 @@
-﻿"""Auditable comparable selection for NSE ISIN-level bond observations."""
+"""Auditable comparable selection for NSE ISIN-level bond observations."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date
 from math import exp, isfinite
 
-from valora.data.nse_csv import NSEBondRecord, NSESnapshot
+from valora.data.nse_csv import NSEBondRecord, NSESnapshot, is_valid_isin
 
 
 @dataclass(frozen=True)
@@ -27,7 +27,7 @@ class NSESelectionConfig:
             raise ValueError("max_maturity_gap_days must be a positive integer")
         for name in ("max_coupon_gap_pct", "maturity_scale_days", "coupon_scale_pct"):
             value = getattr(self, name)
-            if not isfinite(value) or value <= 0:
+            if isinstance(value, bool) or not isfinite(value) or value <= 0:
                 raise ValueError(f"{name} must be finite and positive")
 
 
@@ -74,6 +74,8 @@ def select_nse_comparables(
     NSE trade counts are retained in source records but do not affect scores.
     """
     config = config or NSESelectionConfig()
+    if not isinstance(target_isin, str) or not is_valid_isin(target_isin):
+        raise ValueError(f"Invalid target ISIN format: {target_isin!r}")
     target_isin = target_isin.strip().upper()
 
     records_by_isin = {record.isin: record for record in snapshot.records}
@@ -86,7 +88,11 @@ def select_nse_comparables(
             raise ValueError("Issuer mapping keys must be non-empty ISIN strings")
         if not isinstance(key, str) or not key.strip():
             raise ValueError(f"Issuer key must be non-empty for ISIN: {isin}")
-        normalized_keys[isin.strip().upper()] = key.strip().casefold()
+        norm_isin = isin.strip().upper()
+        norm_key = key.strip().casefold()
+        if norm_isin in normalized_keys and normalized_keys[norm_isin] != norm_key:
+            raise ValueError(f"Conflicting issuer keys for normalized ISIN: {norm_isin}")
+        normalized_keys[norm_isin] = norm_key
 
     unknown_keys = set(normalized_keys) - set(records_by_isin)
     if unknown_keys:

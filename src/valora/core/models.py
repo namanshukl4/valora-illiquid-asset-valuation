@@ -1,4 +1,4 @@
-﻿from typing import Literal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -6,6 +6,12 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 FinitePositive = Field(gt=0, allow_inf_nan=False)
 FiniteRate = Field(ge=0.0, le=1.0, allow_inf_nan=False)
 FiniteYield = Field(gt=-0.99, lt=5.0, allow_inf_nan=False)
+
+
+def _reject_bool(value):
+    if isinstance(value, bool):
+        raise ValueError("Boolean values are not valid numeric inputs")
+    return value
 
 
 class Bond(BaseModel):
@@ -21,6 +27,11 @@ class Bond(BaseModel):
     face_value: float = Field(default=1000.0, gt=0, allow_inf_nan=False)
     coupon_rate: float = FiniteRate
     maturity_years: int = Field(gt=0)
+
+    @field_validator("face_value", "coupon_rate", "maturity_years", mode="before")
+    @classmethod
+    def reject_bool_numbers(cls, value):
+        return _reject_bool(value)
 
     @field_validator("security_id", "issuer", "sector", "rating")
     @classmethod
@@ -52,6 +63,20 @@ class TradeObservation(BaseModel):
     liquidity_score: float = Field(ge=0.0, le=1.0, allow_inf_nan=False)
     quality_score: float = Field(ge=0.0, le=1.0, allow_inf_nan=False)
 
+    @field_validator(
+        "face_value",
+        "coupon_rate",
+        "maturity_years",
+        "annual_yield",
+        "age_days",
+        "liquidity_score",
+        "quality_score",
+        mode="before",
+    )
+    @classmethod
+    def reject_bool_numbers(cls, value):
+        return _reject_bool(value)
+
     @field_validator("transaction_id", "security_id", "issuer", "sector", "rating")
     @classmethod
     def strip_text(cls, value: str) -> str:
@@ -69,6 +94,11 @@ class ValuationRequest(BaseModel):
     bond: Bond
     benchmark_yield: float = FiniteYield
     observations: tuple[TradeObservation, ...] = Field(min_length=1)
+
+    @field_validator("benchmark_yield", mode="before")
+    @classmethod
+    def reject_bool_benchmark(cls, value):
+        return _reject_bool(value)
 
     @model_validator(mode="after")
     def transaction_ids_must_be_unique(self):
@@ -99,6 +129,22 @@ class ValuationResult(BaseModel):
     status: Literal["VALUED", "LOW_EVIDENCE", "ABSTAINED"]
 
     explanation: tuple[str, ...] = ()
+
+    @field_validator(
+        "estimated_yield",
+        "benchmark_yield",
+        "estimated_spread",
+        "fair_value",
+        "lower_bound",
+        "upper_bound",
+        "comparable_count",
+        "effective_comparable_count",
+        "reliability_score",
+        mode="before",
+    )
+    @classmethod
+    def reject_bool_numbers(cls, value):
+        return _reject_bool(value)
 
     @model_validator(mode="after")
     def validate_result_consistency(self):

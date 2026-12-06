@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 
 from valora.comparables.weighting import weight_comparables
 from valora.core.models import Bond, TradeObservation
@@ -162,3 +162,14 @@ def test_invalid_benchmark_yield_is_rejected():
             weighting,
             float("nan"),
         )
+
+
+def test_alias_bootstrap_path_for_larger_pools_is_deterministic_and_ordered():
+    observations = tuple(
+        make_observation(f"TX-{i:03d}", 0.08 + 0.0005 * (i % 10), age_days=i)
+        for i in range(48)
+    )
+    first = estimate(observations, config=BootstrapConfig(draws=1000, seed=77))
+    second = estimate(observations, config=BootstrapConfig(draws=1000, seed=77))
+    assert first == second
+    assert first.lower_yield <= first.estimated_yield <= first.upper_yield

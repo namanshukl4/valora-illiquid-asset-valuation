@@ -1,4 +1,4 @@
-﻿from dataclasses import dataclass
+from dataclasses import dataclass
 from math import isfinite
 
 import numpy as np
@@ -16,10 +16,12 @@ class BootstrapConfig:
     seed: int = 42
 
     def __post_init__(self):
-        if self.draws < 100:
-            raise ValueError("draws must be at least 100")
-        if not 0.0 < self.alpha < 1.0:
-            raise ValueError("alpha must be strictly between 0 and 1")
+        if isinstance(self.draws, bool) or not isinstance(self.draws, int) or self.draws < 100:
+            raise ValueError("draws must be an integer of at least 100")
+        if isinstance(self.alpha, bool) or not isfinite(self.alpha) or not 0.0 < self.alpha < 1.0:
+            raise ValueError("alpha must be finite and strictly between 0 and 1")
+        if isinstance(self.seed, bool) or not isinstance(self.seed, int) or self.seed < 0:
+            raise ValueError("seed must be a non-negative integer")
 
 
 @dataclass(frozen=True)
@@ -36,6 +38,42 @@ class YieldEstimate:
     bootstrap_draws: int
     alpha: float
     effective_sample_size: float
+
+
+def _alias_sample_indices(
+    *,
+    rng: np.random.Generator,
+    probabilities: np.ndarray,
+    draws: int,
+    sample_size: int,
+) -> np.ndarray:
+    """Sample weighted indices in O(N) setup + O(draws * N) via Vose's Alias Method."""
+    scaled = probabilities * sample_size
+    prob = np.ones(sample_size, dtype=float)
+    alias = np.arange(sample_size, dtype=np.intp)
+    small: list[int] = []
+    large: list[int] = []
+
+    for idx, val in enumerate(scaled):
+        if val < 1.0:
+            small.append(idx)
+        else:
+            large.append(idx)
+
+    while small and large:
+        s_idx = small.pop()
+        l_idx = large.pop()
+        prob[s_idx] = scaled[s_idx]
+        alias[s_idx] = l_idx
+        scaled[l_idx] = (scaled[l_idx] + scaled[s_idx]) - 1.0
+        if scaled[l_idx] < 1.0:
+            small.append(l_idx)
+        else:
+            large.append(l_idx)
+
+    columns = rng.integers(0, sample_size, size=(draws, sample_size))
+    uniforms = rng.random((draws, sample_size))
+    return np.where(uniforms < prob[columns], columns, alias[columns])
 
 
 def estimate_yield_with_uncertainty(
@@ -97,12 +135,20 @@ def estimate_yield_with_uncertainty(
     rng = np.random.default_rng(config.seed)
     sample_size = len(yields)
 
-    sampled_indices = rng.choice(
-        sample_size,
-        size=(config.draws, sample_size),
-        replace=True,
-        p=probabilities,
-    )
+    if sample_size < 32:
+        sampled_indices = rng.choice(
+            sample_size,
+            size=(config.draws, sample_size),
+            replace=True,
+            p=probabilities,
+        )
+    else:
+        sampled_indices = _alias_sample_indices(
+            rng=rng,
+            probabilities=probabilities,
+            draws=config.draws,
+            sample_size=sample_size,
+        )
 
     bootstrap_estimates = yields[sampled_indices].mean(axis=1)
 

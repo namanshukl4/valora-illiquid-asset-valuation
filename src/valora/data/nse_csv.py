@@ -11,7 +11,7 @@ import csv
 import hashlib
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Iterable
 
@@ -37,6 +37,13 @@ _COUPON_PATTERN = re.compile(
     re.IGNORECASE,
 )
 _ISIN_PATTERN = re.compile(r"^[A-Z]{2}[A-Z0-9]{10}$")
+
+
+def is_valid_isin(value: str) -> bool:
+    """Return True when value matches the 12-character alphanumeric ISIN format."""
+    if not isinstance(value, str):
+        return False
+    return bool(_ISIN_PATTERN.fullmatch(value.strip().upper()))
 
 
 @dataclass(frozen=True)
@@ -150,6 +157,9 @@ def load_nse_snapshot(
     retrieved_on: date = SNAPSHOT_DATE,
 ) -> NSESnapshot:
     """Load, validate and fingerprint an NSE corporate-bond CSV snapshot."""
+    if not isinstance(retrieved_on, date) or isinstance(retrieved_on, datetime):
+        raise ValueError("retrieved_on must be a calendar date")
+
     source_path = Path(path)
     if not source_path.is_file():
         raise FileNotFoundError(f"NSE CSV file not found: {source_path}")
@@ -178,10 +188,14 @@ def load_nse_snapshot(
         seen_isins: set[str] = set()
 
         for row_number, row in enumerate(reader, start=2):
+            if None in row or any(value is None for value in row.values()):
+                raise ValueError(
+                    f"Malformed CSV row {row_number}: unexpected or missing columns"
+                )
             isin = (row.get(columns["isin"]) or "").strip().upper()
             descriptor = (row.get(columns["descriptor"]) or "").strip()
 
-            if not _ISIN_PATTERN.fullmatch(isin):
+            if not is_valid_isin(isin):
                 raise ValueError(
                     f"Invalid ISIN at CSV row {row_number}: {isin!r}"
                 )
@@ -213,12 +227,20 @@ def load_nse_snapshot(
             for field, number in (
                 ("weighted average price", wap),
                 ("last trade price", last_price),
-                ("value in crore", value),
             ):
                 if number is not None and number < 0.0:
                     raise ValueError(
                         f"Negative {field} at CSV row {row_number}: {number}"
                     )
+                if number is not None and number == 0.0:
+                    raise ValueError(
+                        f"Zero {field} at CSV row {row_number}: {number}"
+                    )
+
+            if value is not None and value < 0.0:
+                raise ValueError(
+                    f"Negative value in crore at CSV row {row_number}: {value}"
+                )
 
             seen_isins.add(isin)
             records.append(

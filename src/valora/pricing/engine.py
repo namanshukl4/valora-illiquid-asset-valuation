@@ -1,4 +1,4 @@
-﻿from dataclasses import dataclass
+from dataclasses import dataclass
 
 from valora.comparables.weighting import (
     WeightingConfig,
@@ -38,14 +38,22 @@ def value_bond(
     No positive-weight evidence produces an explicit ABSTAINED outcome.
     """
     config = config or ValuationEngineConfig()
+    target_security_key = request.bond.security_id.strip().casefold()
+
+    non_self_observations = tuple(
+        observation
+        for observation in request.observations
+        if observation.security_id.strip().casefold() != target_security_key
+    )
+    self_excluded_count = len(request.observations) - len(non_self_observations)
 
     fresh_observations = tuple(
         observation
-        for observation in request.observations
+        for observation in non_self_observations
         if observation.age_days <= config.reliability.max_observation_age_days
     )
 
-    stale_count = len(request.observations) - len(fresh_observations)
+    stale_count = len(non_self_observations) - len(fresh_observations)
 
     weighting = weight_comparables(
         request.bond,
@@ -60,6 +68,12 @@ def value_bond(
     )
 
     reasons = list(assessment.reasons)
+
+    if self_excluded_count:
+        reasons.append(
+            f"{self_excluded_count} target self-observation(s) were excluded "
+            "before comparable weighting."
+        )
 
     if stale_count:
         reasons.append(

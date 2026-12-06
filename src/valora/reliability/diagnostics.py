@@ -1,4 +1,5 @@
-﻿from dataclasses import dataclass
+from dataclasses import dataclass
+from math import isfinite
 from statistics import median
 from typing import Literal
 
@@ -17,15 +18,35 @@ class ReliabilityConfig:
     outlier_mad_threshold: float = 3.5
 
     def __post_init__(self):
-        if self.min_comparables < 1:
+        if (
+            isinstance(self.min_comparables, bool)
+            or not isinstance(self.min_comparables, int)
+            or self.min_comparables < 1
+        ):
             raise ValueError("min_comparables must be at least 1")
-        if self.min_effective_sample_size <= 0:
+        if (
+            isinstance(self.min_effective_sample_size, bool)
+            or not isfinite(self.min_effective_sample_size)
+            or self.min_effective_sample_size <= 0
+        ):
             raise ValueError("min_effective_sample_size must be positive")
-        if self.max_observation_age_days < 0:
+        if (
+            isinstance(self.max_observation_age_days, bool)
+            or not isinstance(self.max_observation_age_days, int)
+            or self.max_observation_age_days < 0
+        ):
             raise ValueError("max_observation_age_days cannot be negative")
-        if not 0 < self.max_weight_share <= 1:
+        if (
+            isinstance(self.max_weight_share, bool)
+            or not isfinite(self.max_weight_share)
+            or not 0 < self.max_weight_share <= 1
+        ):
             raise ValueError("max_weight_share must be in (0, 1]")
-        if self.outlier_mad_threshold <= 0:
+        if (
+            isinstance(self.outlier_mad_threshold, bool)
+            or not isfinite(self.outlier_mad_threshold)
+            or self.outlier_mad_threshold <= 0
+        ):
             raise ValueError("outlier_mad_threshold must be positive")
 
 

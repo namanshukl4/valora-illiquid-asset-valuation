@@ -1,0 +1,13 @@
+name: valora
+
+services:
+  valora:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: valora:local
+    command: ["--evaluate-all"]
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    restart: "no"
