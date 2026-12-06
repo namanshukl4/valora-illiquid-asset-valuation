@@ -3,7 +3,7 @@
 - **Candidate Name:** Naman Shukla
 - **Institution & Roll Identifier:** VIT-AP University | 23BCE8831
 - **GitHub Repository Link:** https://github.com/namanshukl4/yubi-challenge
-- **Commit Hash:** `7c20cfed2d4d657af5de511fa401b6cdd69e233c` 
+- **Target Commit Hash:** `7c20cfed2d4d657af5de511fa401b6cdd69e233c` 
 
 ## 1. Problem Definition
 
