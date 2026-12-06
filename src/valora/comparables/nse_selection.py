@@ -80,15 +80,17 @@ def select_nse_comparables(
     if target_isin not in records_by_isin:
         raise ValueError(f"Target ISIN not found in NSE snapshot: {target_isin}")
 
-    unknown_keys = set(issuer_key_by_isin) - set(records_by_isin)
-    if unknown_keys:
-        raise ValueError(f"Issuer keys contain unknown ISINs: {sorted(unknown_keys)}")
-
     normalized_keys: dict[str, str] = {}
     for isin, key in issuer_key_by_isin.items():
+        if not isinstance(isin, str) or not isin.strip():
+            raise ValueError("Issuer mapping keys must be non-empty ISIN strings")
         if not isinstance(key, str) or not key.strip():
             raise ValueError(f"Issuer key must be non-empty for ISIN: {isin}")
         normalized_keys[isin.strip().upper()] = key.strip().casefold()
+
+    unknown_keys = set(normalized_keys) - set(records_by_isin)
+    if unknown_keys:
+        raise ValueError(f"Issuer keys contain unknown ISINs: {sorted(unknown_keys)}")
 
     target_key = normalized_keys.get(target_isin)
     if target_key is None:
