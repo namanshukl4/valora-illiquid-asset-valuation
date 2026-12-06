@@ -2,7 +2,7 @@
 
 - **Candidate:** Naman Shukla
 - **Institution & Roll:** VIT-AP University | 23BCE8831
-- **Repository:** https://github.com/namanshukl4/valora-illiquid-asset-valuation
+- **Repository:** https://github.com/namanshukl4/yubi-challenge
 - **Target Commit:** `7c20cfed2d4d657af5de511fa401b6cdd69e233c`
 
 ## 1. Problem Definition
