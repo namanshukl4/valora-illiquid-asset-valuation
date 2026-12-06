@@ -1,203 +1,172 @@
-﻿# VALORA
-## Probabilistic Valuation & Uncertainty Intelligence Engine
+# VALORA
+## Probabilistic Valuation and Uncertainty Intelligence Engine
 
-**Problem 2 â€” Illiquid Asset Valuation & Uncertainty Calibration**
+**Yubi Engineering Campus Challenge - Problem 2: Illiquid Asset Valuation and Uncertainty Calibration**
 
-VALORA is an explainable valuation engine for illiquid fixed-income assets. It estimates the fair value of a fixed-rate bullet bond using weighted comparable transaction observations, benchmark-relative yield estimation, bootstrap uncertainty analysis, and evidence-quality diagnostics.
+VALORA is an explainable fixed-income valuation and evidence-analysis prototype. It is designed to address sparse and uneven market evidence by selecting comparable observations, assigning transparent weights, measuring evidence quality, and making uncertainty or abstention explicit.
 
-The system is designed to avoid false precision. When evidence is insufficient or unusable, it reports low evidence or abstains instead of manufacturing a valuation.
+The repository contains two related but distinct workflows:
 
-> **Scope:** The current implementation supports fixed-rate bullet bonds with annual coupon payments. The included demonstration data is synthetic and must not be interpreted as real market data.
+1. **Core valuation engine:** a modular fixed-rate bullet bond valuation pipeline demonstrated with synthetic observations. It estimates weighted yields, performs seeded weighted bootstrap resampling, discounts annual cash flows, and reports evidence diagnostics.
+2. **NSE-backed evidence workflow:** a command-line report using an included snapshot of Indian corporate-bond market data. It selects eligible same-issuer securities using an explicit issuer mapping and estimates a similarity-weighted comparable yield. It does not infer a fair value or confidence interval from aggregate security-level rows.
+
+VALORA is a research and engineering prototype, not a production valuation service or an investment recommendation system.
 
 ---
 
 ## 1. Problem Definition
 
-Illiquid assets often have sparse, stale, heterogeneous, or unreliable transaction observations. Conventional valuation based on a small number of transactions can overstate confidence.
+Illiquid fixed-income instruments may have few observable transactions. Available observations can differ in maturity, coupon, issuer, credit quality, liquidity, and age. Treating every observation equally can produce misleading estimates and false confidence.
 
-VALORA addresses this by:
+VALORA addresses this problem through:
 
-- Ranking comparable observations using transparent similarity factors.
-- Adjusting evidence weights for recency, quality, and liquidity.
-- Estimating a weighted market yield and benchmark-relative spread.
-- Quantifying yield dispersion using deterministic weighted bootstrap resampling.
-- Evaluating evidence concentration, freshness, effective sample size, and potential outliers.
-- Returning an explicit low-evidence or abstention status when evidence is inadequate.
+- Explicit comparable selection and transparent similarity scoring.
+- Evidence weighting based on similarity, recency, quality, and liquidity in the core engine.
+- Normalized weights and Kish effective sample size.
+- Weighted yield estimation and empirical bootstrap dispersion in the core engine.
+- Freshness, concentration, effective sample size, and outlier diagnostics.
+- Explicit low-evidence and no-evidence outcomes rather than unsupported precision.
 
----
+## 2. Workflows and Architecture
 
-## 2. System Architecture
-
-VALORA follows a modular valuation pipeline. Each stage transforms market evidence into an explainable valuation, while an independent evidence-quality layer determines whether the system should return a valuation or abstain.
+### A. Core valuation engine
 
 ```mermaid
 flowchart TD
-    A(["VALUATION REQUEST<br/>Target bond + market observations"])
-
-    subgraph INPUT["01 | INPUT & VALIDATION"]
-        B["Core Domain Models<br/>Pydantic validation<br/>Input constraints & invariants"]
-        C["Freshness Filter<br/>Separate stale observations"]
-    end
-
-    subgraph EVIDENCE["02 | MARKET EVIDENCE"]
-        D["Comparable Matching<br/>Sector Â· Rating Â· Maturity<br/>Coupon Â· Face value"]
-        E["Evidence Weighting<br/>Similarity Ã— Recency<br/>Quality Ã— Liquidity"]
-        F["Normalized Weights<br/>Effective Sample Size"]
-    end
-
-    subgraph QUALITY["03 | RELIABILITY GATE"]
-        G["Evidence Diagnostics<br/>Freshness Â· Concentration<br/>Outlier detection"]
-        H{"Sufficient<br/>usable evidence?"}
-    end
-
-    subgraph VALUATION["04 | VALUATION & UNCERTAINTY"]
-        I["Weighted Yield Estimation"]
-        J["Bootstrap Resampling<br/>Empirical yield interval"]
-        K["Bond Cash Flow Engine<br/>Annual coupon + principal"]
-        L["Discounted Fair Value<br/>Price uncertainty interval"]
-    end
-
-    M(["VALUATION REPORT<br/>Fair value Â· Yield Â· Spread<br/>Interval Â· Explanation"])
-    N(["ABSTAINED<br/>No fabricated fair value<br/>Evidence failure reasons"])
-
-    A --> B --> C --> D --> E --> F --> G --> H
-    H -->|Yes| I
-    I --> J --> K --> L --> M
-    H -->|No| N
-
-    classDef input fill:#dbeafe,stroke:#2563eb,color:#172554,stroke-width:1.5px
-    classDef evidence fill:#ede9fe,stroke:#7c3aed,color:#3b0764,stroke-width:1.5px
-    classDef quality fill:#fef3c7,stroke:#d97706,color:#78350f,stroke-width:1.5px
-    classDef valuation fill:#dcfce7,stroke:#16a34a,color:#14532d,stroke-width:1.5px
-    classDef output fill:#cffafe,stroke:#0891b2,color:#164e63,stroke-width:2px
-    classDef stop fill:#fee2e2,stroke:#dc2626,color:#7f1d1d,stroke-width:2px
-
-    class A,B,C input
-    class D,E,F evidence
-    class G,H quality
-    class I,J,K,L valuation
-    class M output
-    class N stop
-
-    style INPUT fill:#eff6ff,stroke:#93c5fd
-    style EVIDENCE fill:#f5f3ff,stroke:#c4b5fd
-    style QUALITY fill:#fffbeb,stroke:#fcd34d
-    style VALUATION fill:#f0fdf4,stroke:#86efac
+    A[Valuation request and observations] --> B[Domain validation]
+    B --> C[Freshness filtering]
+    C --> D[Comparable similarity]
+    D --> E[Recency quality and liquidity weighting]
+    E --> F[Normalized weights and effective sample size]
+    F --> G[Evidence diagnostics]
+    G --> H{Usable evidence?}
+    H -->|No| I[Abstain without fair value]
+    H -->|Yes| J[Weighted yield estimate]
+    J --> K[Weighted bootstrap]
+    K --> L[Annual bond cash flows]
+    L --> M[Discounted price and interval]
+    M --> N[Explainable valuation result]
 ```
+
+### B. NSE-backed evidence workflow
+
+```mermaid
+flowchart TD
+    A[NSE corporate bond CSV snapshot] --> B[CSV parsing and validation]
+    B --> C[Target ISIN lookup]
+    C --> D[Explicit issuer mapping]
+    D --> E[Same-issuer and eligibility filters]
+    E --> F[Coupon and maturity similarity]
+    F --> G[Normalized comparable weights]
+    G --> H[Weighted comparable YTM and diagnostics]
+    H --> I[Text or JSON report]
+    H --> J[NO_EVIDENCE or LOW_EVIDENCE status]
+```
+
+These workflows share the project's objective of evidence-aware analysis, but their outputs are intentionally different. The NSE report does not feed aggregate security-level rows into the core engine as if they were independent transaction observations.
 
 ### Source-code organization
 
-| Module | Responsibility |
+| Path | Responsibility |
 |---|---|
-| `core/` | Domain models, validation and outcome contracts |
-| `data/` | Synthetic demonstration dataset |
-| `comparables/` | Similarity scoring and normalized weighting |
-| `pricing/` | Cash-flow generation, discounting and orchestration |
-| `inference/` | Weighted yield estimation and bootstrap uncertainty |
-| `reliability/` | Evidence diagnostics and abstention decisions |
-| `main.py` | Runnable command-line demonstration |
+| `src/valora/core/` | Domain models, validation, and outcome contracts |
+| `src/valora/data/` | Synthetic data and NSE CSV ingestion |
+| `src/valora/comparables/` | Comparable selection, similarity, and weighting |
+| `src/valora/pricing/` | Cash flows, discounting, and valuation orchestration |
+| `src/valora/inference/` | Weighted yield estimation and bootstrap uncertainty |
+| `src/valora/reliability/` | Evidence diagnostics and reliability assessment |
+| `src/valora/main.py` | Parameterized CLI and NSE evidence report |
+| `tests/` | Unit, integration, and benchmark tests |
+| `data/raw/` | Included NSE corporate-bond snapshot |
 
----
+## 3. Methodology
 
-## 3. Valuation Methodology
+### Core comparable weighting
 
-### 3.1 Comparable Weighting
+The raw weight assigned to observation `i` is:
 
-Each observation receives a raw weight:
+`raw_weight_i = similarity_i * recency_i * quality_i * liquidity_i`
 
-`raw_weight = similarity Ã— recency Ã— quality Ã— liquidity`
+Continuous feature similarity uses a Gaussian function:
 
-Similarity combines:
+`similarity = exp(-0.5 * (difference / scale)^2)`
 
-- Sector match.
-- Credit-rating match.
-- Maturity similarity.
-- Coupon similarity.
-- Face-value similarity.
-- A small same-issuer adjustment.
+Recency uses exponential half-life decay. The default half-life is 90 days. Raw weights are normalized to sum to one.
 
-Continuous feature differences use Gaussian similarity:
+The Kish effective sample size is:
 
-`similarity_component = exp(-0.5 Ã— (difference / scale)^2)`
+`ESS = 1 / sum(weight_i^2)`
 
-Recency uses exponential half-life decay:
+The weighted yield estimate is:
 
-`recency = exp(-ln(2) Ã— age_days / half_life_days)`
+`estimated_yield = sum(weight_i * yield_i)`
 
-The default recency half-life is 90 days.
+The core engine uses seeded weighted empirical bootstrap resampling to measure yield dispersion. Its percentile range is mapped to a price interval through the bond pricing function.
 
-Raw weights are normalized to sum to one. Effective sample size is calculated using the Kish formula:
+### Bond pricing assumptions
 
-`ESS = 1 / sum(normalized_weight_i^2)`
-
-This helps distinguish the number of observations from the amount of effectively distributed evidence.
-
-### 3.2 Yield and Spread Estimation
-
-The estimated yield is the normalized weighted average of comparable transaction yields:
-
-`estimated_yield = sum(weight_i Ã— yield_i)`
-
-The benchmark-relative spread is:
-
-`spread = estimated_yield - benchmark_yield`
-
-### 3.3 Uncertainty Estimation
-
-A seeded weighted empirical bootstrap samples comparable yields with replacement according to normalized weights. The configured number of bootstrap replicates is 2,000 by default.
-
-The percentile range is transformed into a bond-price interval using inverse price-yield sensitivity.
-
-**Important:** This interval measures empirical resampling dispersion. It is not a conformal prediction interval and does not establish guaranteed out-of-sample coverage.
-
-### 3.4 Bond Pricing
-
-Annual coupon cash flows and final principal repayment are discounted using a single annual effective yield:
+The core pricing model supports fixed-rate bullet bonds with annual coupon payments. It discounts annual coupon cash flows and final principal repayment using an annual effective yield:
 
 `price = sum(cash_flow_t / (1 + yield)^t)`
 
-The current model assumes:
+The current model does not include accrued interest, default and recovery modelling, embedded options, or non-annual coupon schedules.
 
-- Annual coupon payments.
-- Bullet principal repayment at maturity.
-- No accrued interest.
-- No default or recovery modelling.
-- No embedded options.
+### NSE comparable selection
 
-### 3.5 Reliability and Abstention
+The NSE workflow parses the included CSV, validates records, and uses an explicit ISIN-to-issuer mapping. It excludes the target security and applies same-issuer, maturity-gap, and coupon-gap eligibility rules. Eligible securities receive Gaussian maturity and coupon similarity scores, which are normalized for weighted YTM estimation.
 
-The diagnostic layer evaluates:
+Trade counts are retained as metadata. They are not treated as independent observations or used to manufacture a transaction-level confidence interval.
 
-- Minimum fresh comparable count.
-- Effective sample size.
-- Maximum comparable weight share.
-- Observation age.
-- Potential yield outliers using median absolute deviation.
+## 4. Evidence Quality and Abstention
 
-The reliability score is a transparent heuristic, **not a probability that the valuation is correct**.
+The core diagnostic layer evaluates comparable count, effective sample size, observation age, weight concentration, and potential yield outliers using median absolute deviation.
 
-Possible outcomes:
+The reliability score is a heuristic diagnostic. It is not a calibrated probability that a valuation is correct.
 
-| Status | Meaning |
+The system distinguishes:
+
+| Outcome | Interpretation |
 |---|---|
-| `VALUED` | Evidence satisfies configured thresholds. |
-| `LOW_EVIDENCE` | An indicative valuation is returned with warnings. |
-| `ABSTAINED` | No usable positive-weight evidence exists; no fair value is returned. |
+| `VALUED` | Configured evidence thresholds are satisfied. |
+| `LOW_EVIDENCE` | An indicative result is returned with evidence warnings. |
+| `ABSTAINED` | The core engine has no usable positive-weight evidence and returns no valuation. |
+| `NO_EVIDENCE` | The NSE workflow has no eligible comparable securities and returns no comparable-yield estimate. |
 
-Potential outliers are flagged, not silently removed.
+Potential outliers are flagged rather than silently removed.
 
----
+## 5. Dataset and Demonstration
 
-## 4. Installation
+The included file is `data/raw/nse_corporate_bond_trades.csv`.
+
+- Source: NSE corporate-bond market reporting.
+- Snapshot retrieval date: 2026-12-06.
+- Records: 106 ISIN-level aggregate security observations.
+- SHA-256: `9bc9a4659431cb6da8b5838e0e9285825627e8fe3a8743161c920def09e29e25`.
+- The source provides security-level aggregates, not a complete transaction-level history.
+
+For target ISIN `INE556F08LA4`, the included snapshot produces:
+
+| Measure | Result |
+|---|---:|
+| Observed target YTM | 8.4100% |
+| Eligible same-issuer comparables | 2 |
+| Similarity-weighted comparable YTM | 8.3999% |
+| Difference from target YTM | -1.01 bps |
+| Kish effective sample size | 1.9984 |
+| Evidence status | `LOW_EVIDENCE` |
+
+Only two eligible comparables are available, below the default minimum of three. This is an indicative evidence report, not a fair-value conclusion. No confidence interval is reported.
+
+The NSE source is updated according to its publication process; the included CSV is a dated snapshot, not a live market feed.
+
+## 6. Installation and Execution
 
 ### Requirements
 
 - Python 3.11
 - pip
 
-### Setup
-
-Windows PowerShell:
+### Windows PowerShell setup
 
 ```powershell
 python -m venv .venv
@@ -205,73 +174,99 @@ python -m venv .venv
 pip install -e ".[dev]"
 ```
 
----
-
-## 5. Run the Demonstration
-
-From the repository root:
+### Run the default NSE-backed report
 
 ```powershell
 python -m valora.main
 ```
 
-Alternatively, run `valora-demo` after installing the project.
+The installed console command is also available:
 
-The default command loads the included NSE corporate-bond snapshot and produces an evidence report.
+```powershell
+valora-demo
+```
 
-For target ISIN `INE556F08LA4`, the report identifies:
-- Observed target YTM: 8.4100%.
-- Two eligible same-issuer comparables.
-- Similarity-weighted comparable YTM: 8.3999%.
-- Difference: -1.01 basis points.
-- Effective sample size: 1.9984.
-- Evidence status: LOW_EVIDENCE.
+### CLI options
 
-The report includes the snapshot retrieval date, SHA-256 fingerprint, comparable details, rejection reasons and data limitations. It does not report a confidence interval because the source contains aggregate security-level observations, not independent transaction-level records.
+```powershell
+python -m valora.main --help
+```
 
-The modular core valuation engine and its synthetic benchmark are separate from this NSE-backed CLI workflow. Synthetic observations are illustrative, not real market transactions.
+Examples:
 
----
+```powershell
+python -m valora.main --target-isin INE556F08LA4
+python -m valora.main --target-isin INE556F08LG1
+python -m valora.main --minimum-comparables 2
+python -m valora.main --json
+```
 
-## 6. Run Tests
+Use a custom issuer mapping with `--issuer-map`:
 
-Execute the complete test suite:
+```powershell
+python -m valora.main --issuer-map .\issuer_map.json
+```
+
+The mapping is a JSON object whose keys are ISINs and whose values are issuer identifiers, for example:
+
+```json
+{
+  "INE556F08LA4": "SIDBI",
+  "INE556F08LG1": "SIDBI",
+  "INE556F08KR0": "SIDBI"
+}
+```
+
+Only add issuer relationships that have been independently verified. The example contains the mappings used for the included SIDBI demonstration.
+
+To use another compatible CSV snapshot:
+
+```powershell
+python -m valora.main --data .\data\raw\nse_corporate_bond_trades.csv
+```
+
+The CLI supports text and JSON reports. Invalid target identifiers, invalid configuration, and unreadable input files are reported as input errors.
+
+## 7. Docker
+
+Build the image:
+
+```powershell
+docker build -t valora .
+```
+
+Run the default report:
+
+```powershell
+docker run --rm valora
+```
+
+The Docker image uses Python 3.11 and includes the project source and included data snapshot.
+
+## 8. Tests and Performance
+
+Run the test suite:
 
 ```powershell
 pytest -v
 ```
 
-The test suite covers:
+The verified repository test run contains 104 passing tests, covering domain validation, pricing, comparable weighting, uncertainty, reliability diagnostics, CSV ingestion, NSE selection, no-evidence handling, and integration behaviour.
 
-- Domain validation.
-- Bond pricing and mathematical invariants.
-- Comparable weighting.
-- Uncertainty estimation.
-- Reliability diagnostics.
-- Explicit abstention.
-- End-to-end valuation integration.
-
----
-
-## 7. Performance Benchmark
-
-Run the local benchmark:
+Run the core-engine microbenchmark:
 
 ```powershell
 python tests/benchmarks/benchmark_engine.py
 ```
 
-### Measured Environment
+Recorded benchmark environment and configuration:
 
 - Python 3.11.9
 - NumPy 2.2.3
-- Windows 10 (build 26300)
+- Windows 10, build 26300
 - Five synthetic comparable observations
 - 2,000 bootstrap draws per valuation
-- 50 warm-up runs
-- 500 measured runs
-
-### Observed Results
+- 50 warm-up runs and 500 measured runs
 
 | Metric | Result |
 |---|---:|
@@ -281,32 +276,24 @@ python tests/benchmarks/benchmark_engine.py
 | P99 latency | 2.858 ms |
 | Throughput | 756.30 valuations/second |
 
-These are local, single-process microbenchmark results. They exclude interpreter startup and imports.
+These are local, single-process synthetic microbenchmark results. They exclude interpreter startup and imports. They do not establish production throughput, concurrent-user capacity, real-market accuracy, or prediction-interval coverage.
 
-They do not establish production throughput, concurrent-user capacity, or real-market valuation accuracy.
+## 9. Limitations and Future Work
+
+- The core pricing model is limited to fixed-rate bullet bonds with annual coupons.
+- The NSE snapshot lacks fields needed for complete cash-flow reconstruction and independent credit or liquidity spread modelling.
+- Issuer relationships require explicit, verified mapping.
+- The NSE report estimates a comparable yield, not fair value.
+- The bootstrap interval is empirical resampling dispersion, not a conformal interval or guaranteed coverage statement.
+- The reliability score requires calibration against representative holdout data before probabilistic interpretation.
+- The synchronous CLI has not been benchmarked under concurrent serving.
+- Broader deployment would require richer historical data, reproducible ingestion, holdout validation, monitoring, and a serving layer.
+
+## 10. Candidate and Repository
+
+- **Candidate:** Naman Shukla
+- **Institution:** VIT-AP University
+- **Roll Identifier:** 23BCE8831
+**Repository:** https://github.com/namanshukl4/valora-illiquid-asset-valuation
 
 ---
-
-## 8. Engineering Considerations and Limitations
-
-- Input domain objects are immutable and validated.
-- Duplicate transaction identifiers are rejected.
-- Comparable weights are normalized before estimation.
-- Stale observations are excluded before valuation.
-- Bootstrap randomness is controlled by a configurable seed.
-- No-positive-evidence cases explicitly abstain.
-- The current model does not estimate credit and liquidity spread components separately.
-- The reliability score is heuristic and requires empirical calibration before probabilistic interpretation.
-- Real-world calibration requires representative historical transactions, suitable holdout data, and coverage evaluation.
-- The implementation is a focused fixed-income prototype, not a general-purpose valuation platform.
-
----
-
-## 9. Repository and Candidate Details
-
-**GitHub Repository:**
-https://github.com/namanshukl4/valora-illiquid-asset-valuation
-
-**Candidate:** Naman Shukla
-**Institution:** VIT-AP University
-**Roll Identifier:** 23BCE8831
